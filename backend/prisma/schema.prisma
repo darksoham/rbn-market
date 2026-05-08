@@ -1,0 +1,183 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model
+model User {
+  id            String   @id @default(cuid())
+  userId        String   @unique // RBN1001, RBN1002...
+  email         String   @unique
+  fullName      String
+  mobile        String
+  password      String
+  sponsorId     String?
+  leftPlaced    Boolean  @default(false)
+  rightPlaced   Boolean  @default(false)
+  rank          String   @default("Rising Starter")
+  status        String   @default("active") // active, inactive
+  directIncome  Float    @default(0)
+  levelIncome   Float    @default(0)
+  totalIncome   Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  wallet        Wallet?
+  bankDetail    BankDetail?
+  treePosition  TreePosition?
+  children      TreePosition[] @relation("children")
+  incomes       Income[] @relation("incomeReceiver")
+  incomeFrom    Income[] @relation("incomeProvider")
+  ePins         EPin[]
+  ePinRequests  EPinRequest[]
+  payouts       Payout[]
+  notifications Notification[]
+
+  @@index([email])
+  @@index([userId])
+  @@index([sponsorId])
+}
+
+// Admin User Model
+model AdminUser {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  password           String
+  twoFactorEnabled   Boolean  @default(false)
+  twoFactorSecret    String?
+  status             String   @default("active")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([email])
+}
+
+// Tree Position Model
+model TreePosition {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sponsorId String
+  sponsor   User     @relation("children", fields: [sponsorId], references: [id], onDelete: Cascade)
+  position  String   // left, right
+  level     Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sponsorId])
+  @@index([position])
+}
+
+// Wallet Model
+model Wallet {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance        Float    @default(0)
+  paidBalance    Float    @default(0)
+  pendingBalance Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// Income Model
+model Income {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("incomeReceiver", fields: [userId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser  User     @relation("incomeProvider", fields: [fromUserId], references: [id], onDelete: Cascade)
+  amount    Float
+  type      String   // direct, level1, level2, rank_bonus
+  level     Int?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([fromUserId])
+}
+
+// E-Pin Model
+model EPin {
+  id           String   @id @default(cuid())
+  pinCode      String   @unique
+  value        Float    @default(1000)
+  status       String   @default("available") // available, used, transferred
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  transferredTo String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+// E-Pin Request Model
+model EPinRequest {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quantity         Int
+  totalAmount      Float
+  screenshotUrl    String?
+  utrNumber        String
+  status           String   @default("pending") // pending, approved, rejected
+  rejectionReason  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+// Bank Detail Model
+model BankDetail {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountHolder   String
+  accountNumber   String
+  ifsc            String
+  bankName        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Payout Model
+model Payout {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount         Float
+  bankDetails    Json // {accountHolder, accountNumber, ifsc, bankName}
+  status         String   @default("pending") // pending, processing, completed, failed
+  weekStartDate  DateTime
+  weekEndDate    DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+// Notification Model
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  type      String   // info, success, warning, error
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+}
